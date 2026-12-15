@@ -27,7 +27,7 @@ namespace Dynamicweb.Ecommerce.CheckoutHandlers.AuthorizeNetApi;
 /// Webhooks: https://developer.authorize.net/api/reference/features/webhooks.html
 /// </summary>
 [AddInName("Authorize.Net API"), AddInDescription("AuthorizeNet API Checkout Handler"), AddInUseParameterGrouping(true), AddInUseParameterOrdering(true)]
-public class AuthorizeNetCheckoutHandler : CheckoutHandler, ICancelOrder, IFullReturn, IPartialReturn, IRemoteCapture, ISavedCardAction, IParameterOptions, ICheckoutHandlerCallback
+public class AuthorizeNetCheckoutHandler : CheckoutHandler, ICancelOrder, IFullReturn, IPartialReturn, IRemoteCapture, ISavedCard, IParameterOptions, ICheckoutHandlerCallback
 {
     private const string ReceiptAction = "Receipt";
     private const string CancelAction = "Cancel";
@@ -464,24 +464,50 @@ public class AuthorizeNetCheckoutHandler : CheckoutHandler, ICancelOrder, IFullR
 
     #endregion
 
-    #region Saved cards (ISavedCardAction)
+    #region Saved cards (ISavedCard)
 
-    public bool IsSavedCardSupported(Order order) => AllowSaveCards;
+    public bool SavedCardSupported(Order order) => AllowSaveCards;
 
     /// <summary>
     /// Pays for the order with one of the customer's stored payment profiles.
     /// </summary>
-    public OutputResult AuthorizeWithSavedCard(Order order)
+    /// <returns>
+    /// The markup to render, or an empty string when the customer is redirected (to the receipt or the cart).
+    /// </returns>
+    public string UseSavedCard(Order order)
     {
         ArgumentNullException.ThrowIfNull(order);
 
+        OutputResult result;
         try
         {
-            return AuthorizeWithSavedCardInternal(order);
+            result = AuthorizeWithSavedCardInternal(order);
         }
         catch (Exception ex)
         {
-            return OnError(order, "The saved card could not be charged.", $"Saved card {order.SavedCardId} failed: {ex.Message}", ex);
+            result = OnError(order, "The saved card could not be charged.", $"Saved card {order.SavedCardId} failed: {ex.Message}", ex);
+        }
+
+        return ToSavedCardOutput(result);
+    }
+
+    /// <summary>
+    /// ISavedCard returns markup rather than an <see cref="OutputResult"/>, so redirects are issued on the response here.
+    /// </summary>
+    private static string ToSavedCardOutput(OutputResult result)
+    {
+        switch (result)
+        {
+            case ContentOutputResult content:
+                return content.Content ?? string.Empty;
+            case RedirectOutputResult redirect:
+                // IResponse.Redirect is obsolete with no replacement, but ISavedCard has no OutputResult to hand back.
+#pragma warning disable CS0618
+                Context.Current?.Response?.Redirect(redirect.RedirectUrl, redirect.IsPermanent);
+#pragma warning restore CS0618
+                return string.Empty;
+            default:
+                return string.Empty;
         }
     }
 

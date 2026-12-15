@@ -13,7 +13,7 @@ Targets .NET 10 and DynamicWeb 10.30.
 | Capture from DynamicWeb (`IRemoteCapture`) | `priorAuthCaptureTransaction` for the full order amount. Authorize.Net allows one capture per authorization. |
 | Cancel (`ICancelOrder`) | `voidTransaction`. Only possible until the daily batch settles. |
 | Full and partial refund (`IFullReturn`, `IPartialReturn`) | `refundTransaction`. Only possible after the transaction has settled; unsettled transactions must be voided instead. |
-| Saved cards (`ISavedCardAction`) | Stored as Authorize.Net customer payment profiles (`createCustomerProfileFromTransactionRequest`). The DynamicWeb user id is the `merchantCustomerId`. |
+| Saved cards (`ISavedCard`) | Stored as Authorize.Net customer payment profiles (`createCustomerProfileFromTransactionRequest`). The DynamicWeb user id is the `merchantCustomerId`. |
 | Webhooks (`ICheckoutHandlerCallback`) | Signature-verified notifications update capture, refund and void state and complete orders paid on the hosted page even when the customer never returns. |
 
 Page-based carts (Swift, Cart V2) are supported. Headless checkout through the Delivery API is not: the hosted page always returns the customer to the handler's own URL on the cart page (`GetBaseUrl`), and `CheckoutParameters.ReceiptUrl` / `CancelUrl` are ignored, as in the other Dynamicweb checkout handlers.
