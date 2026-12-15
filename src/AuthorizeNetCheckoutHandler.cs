@@ -494,7 +494,7 @@ public class AuthorizeNetCheckoutHandler : CheckoutHandler, ICancelOrder, IFullR
     /// <summary>
     /// ISavedCard returns markup rather than an <see cref="OutputResult"/>, so redirects are issued on the response here.
     /// </summary>
-    private static string ToSavedCardOutput(OutputResult result)
+    internal static string ToSavedCardOutput(OutputResult result)
     {
         switch (result)
         {
