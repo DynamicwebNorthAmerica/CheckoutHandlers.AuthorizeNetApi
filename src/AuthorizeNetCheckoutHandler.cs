@@ -7,6 +7,7 @@ using Dynamicweb.Ecommerce.CheckoutHandlers.AuthorizeNetApi.Models;
 using Dynamicweb.Ecommerce.CheckoutHandlers.AuthorizeNetApi.Services;
 using Dynamicweb.Ecommerce.Orders;
 using Dynamicweb.Ecommerce.Orders.Gateways;
+using Dynamicweb.Environment;
 using Dynamicweb.Extensibility.AddIns;
 using Dynamicweb.Extensibility.Editors;
 using Dynamicweb.Frontend;
@@ -16,6 +17,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Net;
 using static Dynamicweb.Ecommerce.Orders.OrderCaptureInfo;
 
 namespace Dynamicweb.Ecommerce.CheckoutHandlers.AuthorizeNetApi;
@@ -488,22 +490,29 @@ public class AuthorizeNetCheckoutHandler : CheckoutHandler, ICancelOrder, IFullR
             result = OnError(order, "The saved card could not be charged.", $"Saved card {order.SavedCardId} failed: {ex.Message}", ex);
         }
 
-        return ToSavedCardOutput(result);
+        IResponse? response = Context.Current?.Response;
+        if (result is RedirectOutputResult redirect && response is null)
+            LogError(order, "Saved card: no HTTP response to redirect to {0}, rendering a link instead", redirect.RedirectUrl);
+
+        return ToSavedCardOutput(result, response);
     }
 
     /// <summary>
     /// ISavedCard returns markup rather than an <see cref="OutputResult"/>, so redirects are issued on the response here.
+    /// Without a response the customer gets a link to the redirect target, because the card may already have been charged.
     /// </summary>
-    internal static string ToSavedCardOutput(OutputResult result)
+    internal static string ToSavedCardOutput(OutputResult result, IResponse? response)
     {
         switch (result)
         {
             case ContentOutputResult content:
                 return content.Content ?? string.Empty;
+            case RedirectOutputResult redirect when response is null:
+                return $"<a href=\"{WebUtility.HtmlEncode(redirect.RedirectUrl)}\">Continue</a>";
             case RedirectOutputResult redirect:
                 // IResponse.Redirect is obsolete with no replacement, but ISavedCard has no OutputResult to hand back.
 #pragma warning disable CS0618
-                Context.Current?.Response?.Redirect(redirect.RedirectUrl, redirect.IsPermanent);
+                response.Redirect(redirect.RedirectUrl, redirect.IsPermanent);
 #pragma warning restore CS0618
                 return string.Empty;
             default:
